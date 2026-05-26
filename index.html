@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポーカーレンジ クイズ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Helvetica Neue', 'Arial', sans-serif;
+      background: #1a1a1a;
+      color: #e6edf3;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    .app { max-width: 520px; width: 100%; }
+    header { text-align: center; margin-bottom: 18px; padding: 14px 0; }
+    header h1 { font-size: 1.3rem; color: #b0c8ff; margin-bottom: 4px; font-weight: 700; }
+    header p { font-size: 0.78rem; color: #888; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: #252525;
+      border: 1px solid #383838;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.6rem; color: #888; margin-bottom: 4px; }
+    .stat-value { font-size: 1.4rem; font-weight: 800; }
+    .stat-value.c { color: #4caf50; }
+    .stat-value.w { color: #f44336; }
+    .stat-value.t { color: #90caf9; }
+    .stat-value.r { color: #ce93d8; }
+
+    .hand-card {
+      background: #252525;
+      border: 1px solid #383838;
+      border-radius: 12px;
+      padding: 30px 20px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .hand-hint { font-size: 0.72rem; color: #777; margin-bottom: 10px; }
+    /* ハンド表示：Courier New をやめてクリーンな太字サンセリフに */
+    .hand-main {
+      font-size: 3.8rem;
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #ffffff;
+      font-family: 'Arial Black', 'Helvetica Neue', 'Arial', sans-serif;
+    }
+
+    .feedback {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      padding: 7px 14px;
+      transition: opacity 0.2s;
+    }
+    .feedback.hidden { opacity: 0; }
+    .feedback.ok { background: rgba(76,175,80,0.15); border: 1px solid rgba(76,175,80,0.5); color: #66bb6a; }
+    .feedback.ng { background: rgba(244,67,54,0.15); border: 1px solid rgba(244,67,54,0.5); color: #ef5350; }
+
+    .choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .choice {
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 10px 4px;
+      cursor: pointer;
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.35;
+      min-height: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Helvetica Neue', 'Arial', sans-serif;
+      transition: filter 0.1s, transform 0.1s;
+    }
+    .choice:hover:not(:disabled) { filter: brightness(1.15); transform: translateY(-1px); }
+    .choice:disabled { cursor: default; }
+    .choice.hit-ok { border-color: #4caf50 !important; box-shadow: 0 0 0 3px rgba(76,175,80,0.4); }
+    .choice.hit-ng { border-color: #f44336 !important; box-shadow: 0 0 0 3px rgba(244,67,54,0.3); opacity: 0.5; }
+    .choice.reveal  { border-color: #4caf50 !important; }
+    .key-badge { font-size: 0.56rem; opacity: 0.5; margin-top: 3px; font-weight: 400; }
+
+    #next-btn {
+      display: none; width: 100%;
+      background: #1e5ab5; color: #fff; border: none;
+      padding: 13px; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer;
+      margin-bottom: 12px; transition: background 0.15s;
+    }
+    #next-btn:hover { background: #2970d8; }
+    #next-btn.show { display: block; }
+
+    .progress { background: #2a2a2a; height: 4px; border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg,#1e5ab5,#4caf50); border-radius: 2px; transition: width 0.4s; width: 0%; }
+    .kbd-note { text-align: center; font-size: 0.66rem; color: #666; margin-top: 10px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🃏 ポーカーレンジ クイズ</h1>
+    <p>表示されたハンドのレンジカラーを選んでください</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat-box"><div class="stat-label">正解</div><div class="stat-value c" id="sc">0</div></div>
+    <div class="stat-box"><div class="stat-label">不正解</div><div class="stat-value w" id="sw">0</div></div>
+    <div class="stat-box"><div class="stat-label">問題数</div><div class="stat-value t" id="st">0</div></div>
+    <div class="stat-box"><div class="stat-label">正解率</div><div class="stat-value r" id="sr">—</div></div>
+  </div>
+
+  <div class="hand-card">
+    <div class="hand-hint">このハンドは何色のレンジ？</div>
+    <div class="hand-main" id="hand">??</div>
+  </div>
+
+  <div class="feedback hidden" id="fb"></div>
+  <div class="choices" id="choices"></div>
+  <button id="next-btn">次の問題 →　(Enter)</button>
+
+  <div class="progress"><div class="progress-fill" id="pf"></div></div>
+  <p class="kbd-note">キーボード 1〜9 で選択 / Enter で次へ</p>
+</div>
+
+<script>
+// ─── カテゴリ定義（元画像の色に合わせて調整）────────────────────────
+// bg: 元画像のセル背景色に近い色
+const CATS = [
+  // id, name, label, bg, fg, border
+  { id:0, name:'8人（強）',      label:'強\n8人',     bg:'#1e3d8f', fg:'#fff' },
+  { id:1, name:'8人（中）',      label:'中\n8人',     bg:'#b01c1c', fg:'#fff' },
+  { id:2, name:'8人（弱）',      label:'弱\n8人',     bg:'#cc8000', fg:'#fff' },
+  { id:3, name:'6〜7人',         label:'6〜7人',      bg:'#247824', fg:'#fff' },
+  { id:4, name:'4〜5人',         label:'4〜5人',      bg:'#2888c8', fg:'#fff' },  // 水色
+  { id:5, name:'3人',            label:'3人',         bg:'#f0f0f0', fg:'#333', bd:'2px solid #ccc' },
+  { id:6, name:'2人（紫枠）',    label:'2人\n紫枠',  bg:'#f0f0f0', fg:'#7b1fa2', bd:'3px solid #9030c0' },
+  { id:7, name:'BBのみコール',   label:'BB\nコール',  bg:'#d84878', fg:'#fff' },  // ピンク
+  { id:8, name:'フォールド',     label:'フォールド',  bg:'#888888', fg:'#fff' },
+];
+
+// ─── ハンド → カテゴリ 対応表 ─────────────────────────────────────
+// 元画像（世界のヨコサワ）を目視読み取り。誤りがあれば教えてください。
+const H = {
+
+  // ── 0: 8人（強）Navy ─────────────────────────────────────────
+  'AA':0,'AKs':0,'AKo':0,'KK':0,'QQ':0,
+
+  // ── 1: 8人（中）Red ──────────────────────────────────────────
+  'AQs':1,'AJs':1,'ATs':1,'KQs':1,'AQo':1,'JJ':1,'TT':1,'99':1,
+
+  // ── 2: 8人（弱）Orange/Amber ──────────────────────────────────
+  'KJs':2,'KQo':2,'QJs':2,'AJo':2,'JTs':2,'88':2,'77':2,
+
+  // ── 3: 6〜7人 Green ───────────────────────────────────────────
+  'A9s':3,'A8s':3,'A7s':3,'A6s':3,'A5s':3,'A4s':3,'A3s':3,'A2s':3,
+  'KTs':3,'K9s':3,'QTs':3,'KJo':3,'ATo':3,'T9s':3,'66':3,'55':3,
+
+  // ── 4: 4〜5人 Cyan（水色）────────────────────────────────────
+  'Q9s':4,'QJo':4,'J9s':4,'KTo':4,'JTo':4,'T8s':4,'A9o':4,'98s':4,
+  '44':4,'33':4,'22':4,
+
+  // ── 5: 3人 White ──────────────────────────────────────────────
+  'K8s':5,'K7s':5,'K6s':5,'K5s':5,'K4s':5,'K3s':5,'K2s':5,
+  'Q8s':5,'Q7s':5,'Q6s':5,'J8s':5,'J7s':5,
+  'QTo':5,'K9o':5,'Q9o':5,'J9o':5,'T9o':5,
+  '97s':5,'A8o':5,'87s':5,'A7o':5,'76s':5,'65s':5,
+
+  // ── 6: 2人（紫枠）Purple border ───────────────────────────────
+  'Q5s':6,'Q4s':6,'Q3s':6,'Q2s':6,
+  'J6s':6,'T7s':6,'96s':6,'98o':6,'86s':6,'75s':6,'A6o':6,'64s':6,'54s':6,
+
+  // ── 7: BBのみBTNのレイズにコール Pink ─────────────────────────
+  'J5s':7,'J4s':7,'J3s':7,'J2s':7,
+  'T6s':7,'T5s':7,'T4s':7,'T3s':7,
+  '95s':7,'85s':7,'74s':7,'63s':7,'53s':7,'43s':7,
+  'K8o':7,'Q8o':7,'J8o':7,'T8o':7,
+  'K7o':7,'Q7o':7,'K6o':7,'K5o':7,
+  '97o':7,'87o':7,
+  'A5o':7,'A4o':7,'A3o':7,'A2o':7,
+
+  // ── 8: フォールド Gray（未定義ハンドはすべてフォールド）──────
+
+};
+
+// ─── 169手すべてを生成し、未定義はフォールド(8)に ────────────────
+const RANKS = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+const ALL = [];
+for (let i=0;i<13;i++) for (let j=0;j<13;j++){
+  const h = i===j ? RANKS[i]+RANKS[i]
+           : i<j  ? RANKS[i]+RANKS[j]+'s'
+           :         RANKS[j]+RANKS[i]+'o';
+  if (!ALL.includes(h)) ALL.push(h);
+}
+ALL.forEach(h=>{ if(!(h in H)) H[h]=8; });
+
+// ─── Quiz 状態 ────────────────────────────────────────────────────
+let ok=0, ng=0, cur=null, done=false, hist=[];
+
+function pick(){
+  let pool=ALL.filter(h=>!hist.includes(h));
+  if(!pool.length){ hist=[]; pool=ALL; }
+  const h=pool[Math.floor(Math.random()*pool.length)];
+  hist.push(h); if(hist.length>20) hist.shift();
+  return h;
+}
+
+function render(chosen){
+  const el=document.getElementById('choices');
+  el.innerHTML='';
+  const right=H[cur];
+  CATS.forEach((cat,i)=>{
+    const b=document.createElement('button');
+    b.className='choice';
+    b.style.background=cat.bg;
+    b.style.color=cat.fg;
+    if(cat.bd) b.style.border=cat.bd;
+    b.innerHTML=cat.label.replace('\n','<br>')+`<span class="key-badge">[${i+1}]</span>`;
+    if(chosen!==undefined){
+      b.disabled=true;
+      if(cat.id===chosen && chosen===right) b.classList.add('hit-ok');
+      else if(cat.id===chosen)              b.classList.add('hit-ng');
+      else if(cat.id===right)               b.classList.add('reveal');
+    } else {
+      b.onclick=()=>answer(cat.id);
+    }
+    el.appendChild(b);
+  });
+}
+
+function answer(chosen){
+  if(done) return;
+  done=true;
+  const right=H[cur];
+  const isOk=chosen===right;
+  if(isOk) ok++; else ng++;
+  const fb=document.getElementById('fb');
+  fb.textContent=isOk?'✓ 正解！':`✗ 不正解… 正解は「${CATS[right].name}」`;
+  fb.className='feedback '+(isOk?'ok':'ng');
+  document.getElementById('sc').textContent=ok;
+  document.getElementById('sw').textContent=ng;
+  const tot=ok+ng;
+  document.getElementById('st').textContent=tot;
+  const rate=Math.round(ok/tot*100);
+  document.getElementById('sr').textContent=rate+'%';
+  document.getElementById('pf').style.width=rate+'%';
+  render(chosen);
+  document.getElementById('next-btn').classList.add('show');
+}
+
+function next(){
+  done=false; cur=pick();
+  document.getElementById('hand').textContent=cur;
+  document.getElementById('fb').className='feedback hidden';
+  document.getElementById('next-btn').classList.remove('show');
+  render();
+}
+
+document.getElementById('next-btn').onclick=next;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&done){ next(); return; }
+  const n=parseInt(e.key);
+  if(n>=1&&n<=9&&!done) answer(n-1);
+});
+
+next();
+</script>
+</body>
+</html>
